@@ -4,6 +4,8 @@
 [![Container](https://img.shields.io/badge/ghcr.io-shortlink--service-blue?logo=docker)](https://github.com/eironm3n/shortlink-service/pkgs/container/shortlink-service)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
+![shortlink-service: API en FastAPI con CI/CD, observabilidad e infraestructura como código. Pipeline pytest, Docker, Trivy, GHCR y AWS, con el dashboard de Grafana](docs/portada.png)
+
 Un acortador de URLs mínimo pero real, usado como **pieza de portafolio DevOps**:
 lo importante no es el acortador, es *cómo se construye, prueba, empaqueta,
 escanea, publica y despliega*.
@@ -75,7 +77,7 @@ docker compose up --build
 Para ver los gráficos moverse, generá tráfico:
 
 ```bash
-make load          # 60 s de requests mezclando creación, redirects y 404
+make load          # 60 s de tráfico: sobre todo redirects, algo de creación, estadísticas y 404
 ```
 
 ### Local, para desarrollo
@@ -179,13 +181,16 @@ El `docker compose` levanta además:
 
 - **Prometheus** ([`monitoring/prometheus.yml`](./monitoring/prometheus.yml)) — scrapea la API cada 5 s.
 - **Grafana** ([`monitoring/grafana/`](./monitoring/grafana)) — con datasource y dashboard
-  aprovisionados por archivo: 4 paneles (request rate por handler, latencia
-  p50/p95/p99, errores 4xx/5xx, total de requests).
+  aprovisionados por archivo: una fila de indicadores (requests atendidas,
+  throughput, latencia p95 y porcentaje de errores 5xx) y cuatro gráficos
+  (request rate por endpoint, latencia p50/p95/p99, respuestas por código de
+  estado y errores de cliente contra errores del servidor).
 
-Dashboard de Grafana durante `make load` (creación de links, redirects, 404 y
-health checks mezclados):
+Dashboard de Grafana durante `make load`, que simula tráfico realista: sobre
+todo redirects, algo de creación de links y consultas de estadísticas, y
+algún código inexistente (404) para que los paneles de errores no queden vacíos:
 
-![Dashboard de Grafana: request rate por handler, latencia p50/p95/p99, errores 4xx/5xx y total de requests](docs/grafana.png)
+![Dashboard de Grafana: indicadores de requests, throughput, latencia p95 y errores 5xx; request rate por endpoint, latencia p50/p95/p99, respuestas por código de estado y errores 4xx contra 5xx](docs/grafana.png)
 
 Prometheus descubre la API por el nombre del servicio en la red del `compose`
 (`api:8000`) y la scrapea cada 5 s:
