@@ -10,11 +10,11 @@ end=$((SECONDS + DURATION))
 codes=()
 
 while [ "$SECONDS" -lt "$end" ]; do
-  # create a link
+  # create a link (code extracted with sed: no Python needed, works in Git Bash)
   code=$(curl -s -XPOST "$BASE/api/links" \
     -H 'content-type: application/json' \
     -d "{\"target_url\":\"https://example.com/$RANDOM\"}" \
-    | python3 -c 'import sys, json; print(json.load(sys.stdin)["code"])' 2>/dev/null || true)
+    | sed -nE 's/.*"code":"([^"]+)".*/\1/p' || true)
   [ -n "$code" ] && codes+=("$code")
 
   # follow a known code (redirect) and one that does not exist (404)

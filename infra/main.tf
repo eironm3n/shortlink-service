@@ -38,9 +38,10 @@ resource "aws_lightsail_container_service_deployment_version" "this" {
       "8000" = "HTTP"
     }
 
+    # The public URL is only known once the service exists; the API uses it to
+    # build short_url. /version comes from the image itself (built with the sha).
     environment = {
-      SHORTLINK_BASE_URL = "https://${var.service_name}.local"
-      SHORTLINK_VERSION  = var.image_tag
+      SHORTLINK_BASE_URL = trimsuffix(aws_lightsail_container_service.this.url, "/")
     }
   }
 

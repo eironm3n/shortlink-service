@@ -1,6 +1,12 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Column sizes of the links table (app/models.py). Inputs are checked against
+# them, so an oversized value fails validation instead of hitting the database.
+MAX_CODE_LENGTH = 16
+MAX_URL_LENGTH = 2048
 
 
 class Settings(BaseSettings):
@@ -10,7 +16,7 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./shortlink.db"
     base_url: str = "http://localhost:8000"
-    code_length: int = 7
+    code_length: int = Field(default=7, ge=4, le=MAX_CODE_LENGTH)
     version: str = "dev"
 
 

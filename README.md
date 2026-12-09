@@ -88,12 +88,69 @@ make test        # pytest + cobertura
 make docker      # build de la imagen
 ```
 
+## Probalo en 2 minutos
+
+Con el `compose` levantado, la forma más rápida es la documentación interactiva
+en **http://localhost:8000/docs** (Swagger UI): lista todos los endpoints y
+permite ejecutarlos desde el navegador.
+
+![Swagger UI con los endpoints del servicio](docs/swagger.png)
+
+Crear un link desde Swagger (`POST /api/links` → *Try it out* → *Execute*)
+devuelve el código y la URL corta:
+
+![Creación de un link desde Swagger UI: respuesta 201 con code y short_url](docs/swagger-create.png)
+
+### Recorrido por consola
+
+Los mismos pasos con `curl` (en Windows, desde Git Bash):
+
+```bash
+# 1. Crear un link y guardar el código
+CODE=$(curl -s -X POST http://localhost:8000/api/links \
+  -H 'content-type: application/json' \
+  -d '{"target_url": "https://example.com/una/pagina/larga"}' \
+  | sed -nE 's/.*"code":"([^"]+)".*/\1/p')
+echo "$CODE"                                   # p. ej. aB3xK9p
+
+# 2. Seguirlo: redirect 307 al destino (cuenta una visita)
+curl -si "http://localhost:8000/$CODE" | grep -iE '^(HTTP|location)'
+# HTTP/1.1 307 Temporary Redirect
+# location: https://example.com/una/pagina/larga
+
+# 3. HEAD (lo que usan las vistas previas de links): mismo redirect, NO cuenta visita
+curl -sI "http://localhost:8000/$CODE" | head -1   # HTTP/1.1 307 Temporary Redirect
+
+# 4. Estadísticas del link
+curl -s "http://localhost:8000/api/links/$CODE"
+# {"code":"aB3xK9p","target_url":"https://example.com/una/pagina/larga",
+#  "short_url":"http://localhost:8000/aB3xK9p","visits":1}
+```
+
+### Pruebas de comportamiento
+
+| Qué se prueba | Comando | Resultado esperado |
+|---|---|---|
+| URL inválida | `curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8000/api/links -H 'content-type: application/json' -d '{"target_url":"no-es-una-url"}'` | `422` |
+| Esquema no permitido | igual, con `"target_url":"javascript:alert(1)"` | `422` (solo `http`/`https`) |
+| Código inexistente | `curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/noexiste` | `404` |
+| Visitas concurrentes | `seq 300 \| xargs -P 40 -I{} curl -s -o /dev/null localhost:8000/$CODE` y después el paso 4 | `visits` sube **exactamente** 300: el incremento es atómico en SQL |
+| Versión desplegada | `curl -s localhost:8000/version` | el sha del commit en la imagen de GHCR (`compose` en local) |
+| Métricas | `curl -s localhost:8000/metrics \| grep 'handler="/{code}"'` | contadores por método y status (`307`, `404`…) |
+
+Y la batería automática, sin Docker (16 tests: redirect, HEAD sin visita,
+colisiones de código, códigos reservados, límites de largo, métricas…):
+
+```bash
+make install && . .venv/bin/activate && make test    # pytest + cobertura (mínimo 90 %)
+```
+
 ## Pipeline de CI
 
 Cada `push` a `main` y cada Pull Request dispara:
 
 1. **`quality`** — `ruff check`, `ruff format --check`, `mypy app`, `pytest` (falla si la cobertura baja del 90 %).
-2. **`image`** — build de la imagen, escaneo con Trivy (falla ante CVE `CRITICAL` con fix disponible), *smoke test* real (levanta el contenedor y valida `healthz` + crear link + redirect). En `main`, además publica `:latest` y `:<sha>` en GHCR.
+2. **`image`** — build de la imagen, escaneo con Trivy (falla ante CVE `CRITICAL` con fix disponible), *smoke test* real (levanta el contenedor y valida `healthz`, que `/version` devuelva el sha del commit, crear link + redirect y `/metrics`). En `main`, además publica `:latest` y `:<sha>` en GHCR.
 3. **`iac`** — `terraform fmt -check`, `init` y `validate` sobre `infra/` (sin credenciales de AWS, sin costo).
 
 ## Despliegue
@@ -125,11 +182,15 @@ El `docker compose` levanta además:
   aprovisionados por archivo: 4 paneles (request rate por handler, latencia
   p50/p95/p99, errores 4xx/5xx, total de requests).
 
-> **Captura del dashboard pendiente.** Para generarla: `docker compose up`,
-> luego `make load`, abrir Grafana en `http://localhost:3000`, y guardar el
-> panel como `docs/grafana.png` (después descomentar la línea de imagen de abajo).
->
-> <!-- ![Grafana dashboard](docs/grafana.png) -->
+Dashboard de Grafana durante `make load` (creación de links, redirects, 404 y
+health checks mezclados):
+
+![Dashboard de Grafana: request rate por handler, latencia p50/p95/p99, errores 4xx/5xx y total de requests](docs/grafana.png)
+
+Prometheus descubre la API por el nombre del servicio en la red del `compose`
+(`api:8000`) y la scrapea cada 5 s:
+
+![Prometheus: target shortlink-service en estado UP](docs/prometheus-targets.png)
 
 ## Roadmap
 
