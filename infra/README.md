@@ -34,5 +34,11 @@ credenciales de AWS ni genera gasto.
 
 - La imagen tiene que ser **públicamente descargable** (el paquete de GHCR de
   este repo es público).
+- **Los datos no persisten.** Lightsail Containers no ofrece discos: la base
+  SQLite vive dentro del contenedor y se pierde en cada redeploy o reinicio.
+  Sirve para la demo; para conservar los links haría falta una base externa
+  (p. ej. Postgres administrado, ver el roadmap del README principal).
+- `SHORTLINK_BASE_URL` se toma de la URL pública que asigna Lightsail, así los
+  `short_url` que devuelve la API apuntan al dominio real del servicio.
 - El estado (`terraform.tfstate`) queda local y está en `.gitignore`. Para uso
   real, configurar un backend remoto (S3 + DynamoDB lock).

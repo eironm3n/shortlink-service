@@ -18,6 +18,10 @@ RUN useradd --create-home --uid 1000 app \
 COPY --from=builder /venv /venv
 WORKDIR /app
 COPY app ./app
+# Reported by /version. The CI passes the commit sha; declared after COPY so a
+# new sha does not invalidate the cached layers above.
+ARG VERSION=dev
+ENV SHORTLINK_VERSION=${VERSION}
 USER app
 EXPOSE 8000
 VOLUME ["/data"]

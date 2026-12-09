@@ -15,9 +15,3 @@ variable "image" {
   type        = string
   default     = "ghcr.io/eironm3n/shortlink-service:latest"
 }
-
-variable "image_tag" {
-  description = "Human-readable tag reported by the app on /version."
-  type        = string
-  default     = "lightsail"
-}
